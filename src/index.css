@@ -1,0 +1,62 @@
+@import "tailwindcss";
+
+@theme {
+  --color-noiree-canvas: #EEEDEF;
+  --color-noiree-surface: #FFFFFF;
+  --color-noiree-ink: #17141A;
+  --color-noiree-plum: #3B1F3F;
+  --color-noiree-muted: #8E8A93;
+  --color-noiree-crimson: #B3101F;
+  --color-noiree-crimson-hover: #920C18;
+  --color-noiree-plum-soft: #F3EFF4;
+  --font-display: "Grenze Gotisch", Georgia, serif;
+  --font-body: "EB Garamond", Georgia, serif;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-body);
+    color: var(--color-noiree-ink);
+    background-color: var(--color-noiree-surface);
+    scroll-behavior: smooth;
+  }
+
+  h1, h2, h3, .font-display {
+    font-family: var(--font-display);
+    text-wrap: balance;
+  }
+
+  button, a, input, select, textarea {
+    font-family: var(--font-body);
+  }
+}
+
+/* Bingkai lengkung runcing gotik (ogive pointed arch) untuk foto produk */
+.gothic-arch-frame {
+  clip-path: path("M 0,100% L 0,38% Q 0,14% 50%,0% Q 100%,14% 100%,38% L 100%,100% Z");
+}
+
+.gothic-arch-card {
+  border-top-left-radius: 50% 34%;
+  border-top-right-radius: 50% 34%;
+}
+
+.gothic-arch-svg-clip {
+  position: relative;
+  overflow: hidden;
+  border-top-left-radius: 999px;
+  border-top-right-radius: 999px;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

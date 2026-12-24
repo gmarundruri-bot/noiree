@@ -1,0 +1,155 @@
+{
+  "entities": {
+    "AdminLock": {
+      "title": "AdminLock",
+      "description": "Pengunci tunggal agar hanya ada tepat satu Admin di level database.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "maxLength": 160 },
+        "lockedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "lockedAt"]
+    },
+    "Admin": {
+      "title": "Admin",
+      "description": "Satu-satunya akun Admin Noiree.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "maxLength": 160 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "createdAt"]
+    },
+    "StoreSettings": {
+      "title": "StoreSettings",
+      "description": "Pengaturan publik toko: gambar QRIS dan link WhatsApp Admin.",
+      "type": "object",
+      "properties": {
+        "storeName": { "type": "string", "maxLength": 80 },
+        "whatsappLink": { "type": "string", "maxLength": 300 },
+        "whatsappNumber": { "type": "string", "maxLength": 30 },
+        "qrisImageUrl": { "type": "string", "maxLength": 500 },
+        "qrisMerchantName": { "type": "string", "maxLength": 100 },
+        "paymentNote": { "type": "string", "maxLength": 300 },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "updatedBy": { "type": "string", "maxLength": 128 }
+      },
+      "required": ["storeName", "qrisImageUrl", "updatedAt"]
+    },
+    "Product": {
+      "title": "Product",
+      "description": "Produk dasi yang dimasukkan oleh satu-satunya Admin.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "category": { "type": "string", "enum": ["Jacquard", "Beludru", "Sutra Twill", "Pita & Klasik", "Edisi Terbatas"] },
+        "material": { "type": "string", "maxLength": 80 },
+        "colorTone": { "type": "string", "maxLength": 50 },
+        "price": { "type": "number" },
+        "stock": { "type": "integer" },
+        "whatsappLink": { "type": "string", "maxLength": 300 },
+        "whatsappNumber": { "type": "string", "maxLength": 30 },
+        "description": { "type": "string", "maxLength": 1500 },
+        "imageUrl": { "type": "string", "maxLength": 500 },
+        "isActive": { "type": "boolean" },
+        "managedByUid": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "name", "category", "material", "price", "stock", "description", "imageUrl", "isActive", "createdAt", "updatedAt"]
+    },
+    "StockMovement": {
+      "title": "StockMovement",
+      "description": "Log masuk dan keluarnya stok produk.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "productId": { "type": "string", "maxLength": 128 },
+        "productName": { "type": "string", "maxLength": 120 },
+        "type": { "type": "string", "enum": ["masuk", "keluar", "penyesuaian"] },
+        "qty": { "type": "integer" },
+        "stockAfter": { "type": "integer" },
+        "note": { "type": "string", "maxLength": 240 },
+        "actorUid": { "type": "string", "maxLength": 128 },
+        "actorName": { "type": "string", "maxLength": 80 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "productId", "productName", "type", "qty", "stockAfter", "note", "actorUid", "actorName", "createdAt"]
+    },
+    "Order": {
+      "title": "Order",
+      "description": "Pesanan pengunjung tanpa login dengan pembayaran QRIS Admin.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "orderCode": { "type": "string", "maxLength": 40, "pattern": "^[A-Z0-9\\-]+$" },
+        "buyerName": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "buyerPhone": { "type": "string", "minLength": 8, "maxLength": 25 },
+        "shippingAddress": { "type": "string", "minLength": 8, "maxLength": 400 },
+        "notes": { "type": "string", "maxLength": 400 },
+        "adminNote": { "type": "string", "maxLength": 400 },
+        "itemsSummary": { "type": "string", "maxLength": 500 },
+        "subtotal": { "type": "number" },
+        "totalAmount": { "type": "number" },
+        "paymentProofUrl": { "type": "string", "maxLength": 500 },
+        "status": {
+          "type": "string",
+          "enum": ["menunggu_bayar", "menunggu_verifikasi", "diproses", "dikirim", "selesai", "dibatalkan"]
+        },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "orderCode", "buyerName", "buyerPhone", "shippingAddress", "subtotal", "totalAmount", "status", "createdAt", "updatedAt"]
+    },
+    "OrderItem": {
+      "title": "OrderItem",
+      "description": "Rincian produk dalam pesanan.",
+      "type": "object",
+      "properties": {
+        "productId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "maxLength": 120 },
+        "priceSnapshot": { "type": "number" },
+        "qty": { "type": "integer" },
+        "imageUrl": { "type": "string", "maxLength": 500 }
+      },
+      "required": ["productId", "name", "priceSnapshot", "qty", "imageUrl"]
+    },
+    "SiteMetric": {
+      "title": "SiteMetric",
+      "description": "Statistik kunjungan web untuk Admin.",
+      "type": "object",
+      "properties": {
+        "visits": { "type": "integer" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["visits", "updatedAt"]
+    },
+    "ErrorLog": {
+      "title": "ErrorLog",
+      "description": "Catatan error tersaring tanpa data sensitif.",
+      "type": "object",
+      "properties": {
+        "source": { "type": "string", "maxLength": 80 },
+        "code": { "type": "string", "maxLength": 80 },
+        "safeMessage": { "type": "string", "maxLength": 300 },
+        "path": { "type": "string", "maxLength": 160 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["source", "code", "safeMessage", "path", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/system/adminLock": { "schema": { "$ref": "#/entities/AdminLock" }, "description": "Pengunci tunggal tepat satu Admin." },
+    "/admins/{uid}": { "schema": { "$ref": "#/entities/Admin" }, "description": "Satu-satunya akun Admin." },
+    "/storeSettings/main": { "schema": { "$ref": "#/entities/StoreSettings" }, "description": "QRIS dan link WhatsApp Admin." },
+    "/products/{productId}": { "schema": { "$ref": "#/entities/Product" }, "description": "Katalog produk dasi." },
+    "/stockMovements/{moveId}": { "schema": { "$ref": "#/entities/StockMovement" }, "description": "Riwayat keluar masuk stok." },
+    "/orders/{orderId}": { "schema": { "$ref": "#/entities/Order" }, "description": "Pesanan pengunjung tanpa login." },
+    "/orders/{orderId}/items/{itemId}": { "schema": { "$ref": "#/entities/OrderItem" }, "description": "Item pesanan." },
+    "/siteMetrics/{metricId}": { "schema": { "$ref": "#/entities/SiteMetric" }, "description": "Statistik kunjungan web." },
+    "/errorLogs/{logId}": { "schema": { "$ref": "#/entities/ErrorLog" }, "description": "Log bug sistem." }
+  }
+}

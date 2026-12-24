@@ -1,0 +1,6 @@
+{
+  "name": "Noiree",
+  "description": "Toko e-commerce dasi buatan tangan bergaya gotik elegan dengan pembayaran QRIS manual, chat penjual langsung, dan panel pengawasan admin.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

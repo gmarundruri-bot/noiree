@@ -1,0 +1,264 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+    function incoming() { return request.resource.data; }
+    function existing() { return resource.data; }
+    function isSignedIn() { return request.auth != null; }
+    function isVerifiedOwnerEmail() {
+      return isSignedIn()
+        && request.auth.token.email == 'gmarundruri@gmail.com'
+        && request.auth.token.email_verified == true;
+    }
+    function isAdmin() {
+      return isSignedIn()
+        && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+
+    // --- Validation Helpers ---
+    function isValidAdminLock(data) {
+      return data.keys().hasAll(['uid', 'email', 'lockedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'lockedAt'])
+        && isValidId(data.uid)
+        && data.uid == request.auth.uid
+        && data.email is string && data.email.size() <= 160
+        && data.lockedAt is timestamp;
+    }
+
+    function isValidAdmin(data, uid) {
+      return data.keys().hasAll(['uid', 'email', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'email', 'createdAt'])
+        && data.uid == uid
+        && data.uid == request.auth.uid
+        && data.email is string && data.email.size() <= 160
+        && data.createdAt is timestamp;
+    }
+
+    function isValidStoreSettings(data) {
+      return data.keys().hasAll(['storeName', 'qrisImageUrl', 'updatedAt'])
+        && data.keys().hasOnly(['storeName', 'whatsappLink', 'whatsappNumber', 'qrisImageUrl', 'qrisMerchantName', 'paymentNote', 'updatedAt', 'updatedBy'])
+        && data.storeName is string && data.storeName.size() >= 2 && data.storeName.size() <= 80
+        && (!('whatsappLink' in data) || (data.whatsappLink is string && data.whatsappLink.size() <= 300))
+        && (!('whatsappNumber' in data) || (data.whatsappNumber is string && data.whatsappNumber.size() <= 30))
+        && data.qrisImageUrl is string && data.qrisImageUrl.size() <= 500
+        && (!('qrisMerchantName' in data) || (data.qrisMerchantName is string && data.qrisMerchantName.size() <= 100))
+        && (!('paymentNote' in data) || (data.paymentNote is string && data.paymentNote.size() <= 300))
+        && (!('updatedBy' in data) || (data.updatedBy is string && data.updatedBy.size() <= 128))
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidProduct(data, productId) {
+      return data.keys().hasAll(['id', 'name', 'category', 'material', 'price', 'stock', 'description', 'imageUrl', 'isActive', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'name', 'category', 'material', 'colorTone', 'price', 'stock', 'whatsappLink', 'whatsappNumber', 'description', 'imageUrl', 'isActive', 'managedByUid', 'createdAt', 'updatedAt'])
+        && data.id == productId
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 120
+        && data.category in ['Jacquard', 'Beludru', 'Sutra Twill', 'Pita & Klasik', 'Edisi Terbatas']
+        && data.material is string && data.material.size() <= 80
+        && (!('colorTone' in data) || (data.colorTone is string && data.colorTone.size() <= 50))
+        && (!('whatsappLink' in data) || (data.whatsappLink is string && data.whatsappLink.size() <= 300))
+        && (!('whatsappNumber' in data) || (data.whatsappNumber is string && data.whatsappNumber.size() <= 30))
+        && (!('managedByUid' in data) || (data.managedByUid is string && data.managedByUid.size() <= 128))
+        && data.price is number && data.price > 0 && data.price <= 100000000
+        && data.stock is int && data.stock >= 0 && data.stock <= 100000
+        && data.description is string && data.description.size() <= 1500
+        && data.imageUrl is string && data.imageUrl.size() <= 500
+        && data.isActive is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidStockMovement(data, moveId) {
+      return data.keys().hasAll(['id', 'productId', 'productName', 'type', 'qty', 'stockAfter', 'note', 'actorUid', 'actorName', 'createdAt'])
+        && data.keys().hasOnly(['id', 'productId', 'productName', 'type', 'qty', 'stockAfter', 'note', 'actorUid', 'actorName', 'createdAt'])
+        && data.id == moveId
+        && data.productId is string && data.productId.size() <= 128
+        && data.productName is string && data.productName.size() <= 120
+        && data.type in ['masuk', 'keluar', 'penyesuaian']
+        && data.qty is int && data.qty >= 0 && data.qty <= 100000
+        && data.stockAfter is int && data.stockAfter >= 0 && data.stockAfter <= 100000
+        && data.note is string && data.note.size() <= 240
+        && data.actorUid == request.auth.uid
+        && data.actorName is string && data.actorName.size() <= 80
+        && data.createdAt is timestamp;
+    }
+
+    function isValidOrder(data, orderId) {
+      return data.keys().hasAll(['id', 'orderCode', 'buyerName', 'buyerPhone', 'shippingAddress', 'subtotal', 'totalAmount', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'orderCode', 'buyerName', 'buyerPhone', 'shippingAddress', 'notes', 'adminNote', 'itemsSummary', 'subtotal', 'totalAmount', 'paymentProofUrl', 'status', 'createdAt', 'updatedAt'])
+        && data.id == orderId
+        && data.orderCode is string && data.orderCode.size() <= 40 && data.orderCode.matches('^[A-Z0-9\\-]+$')
+        && data.buyerName is string && data.buyerName.size() >= 2 && data.buyerName.size() <= 80
+        && data.buyerPhone is string && data.buyerPhone.size() >= 8 && data.buyerPhone.size() <= 25
+        && data.shippingAddress is string && data.shippingAddress.size() >= 8 && data.shippingAddress.size() <= 400
+        && (!('notes' in data) || (data.notes is string && data.notes.size() <= 400))
+        && (!('adminNote' in data) || (data.adminNote is string && data.adminNote.size() <= 400))
+        && (!('itemsSummary' in data) || (data.itemsSummary is string && data.itemsSummary.size() <= 500))
+        && (!('paymentProofUrl' in data) || (data.paymentProofUrl is string && data.paymentProofUrl.size() <= 500))
+        && data.subtotal is number && data.subtotal > 0 && data.subtotal <= 500000000
+        && data.totalAmount is number && data.totalAmount >= data.subtotal && data.totalAmount <= 510000000
+        && data.status in ['menunggu_bayar', 'menunggu_verifikasi', 'diproses', 'dikirim', 'selesai', 'dibatalkan']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidOrderItem(data) {
+      return data.keys().hasAll(['productId', 'name', 'priceSnapshot', 'qty', 'imageUrl'])
+        && data.keys().hasOnly(['productId', 'name', 'priceSnapshot', 'qty', 'imageUrl'])
+        && isValidId(data.productId)
+        && data.name is string && data.name.size() <= 120
+        && data.priceSnapshot is number && data.priceSnapshot > 0
+        && data.qty is int && data.qty >= 1 && data.qty <= 100
+        && data.imageUrl is string && data.imageUrl.size() <= 500;
+    }
+
+    function isValidSiteMetric(data) {
+      return data.keys().hasAll(['visits', 'updatedAt'])
+        && data.keys().hasOnly(['visits', 'updatedAt'])
+        && data.visits is int && data.visits >= 1
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidErrorLog(data) {
+      return data.keys().hasAll(['source', 'code', 'safeMessage', 'path', 'createdAt'])
+        && data.keys().hasOnly(['source', 'code', 'safeMessage', 'path', 'createdAt'])
+        && data.source is string && data.source.size() <= 80
+        && data.code is string && data.code.size() <= 80
+        && data.safeMessage is string && data.safeMessage.size() <= 300
+        && data.path is string && data.path.size() <= 160
+        && data.createdAt is timestamp;
+    }
+
+    // --- Health check koneksi startup ---
+    match /test/connection {
+      allow get: if true;
+      allow write: if false;
+    }
+
+    // --- TEPAT SATU ADMIN (Dikunci permanen di level database) ---
+    match /system/adminLock {
+      allow get: if isSignedIn();
+      allow create: if isVerifiedOwnerEmail()
+        && !exists(/databases/$(database)/documents/system/adminLock)
+        && isValidAdminLock(incoming())
+        && incoming().lockedAt == request.time
+        && existsAfter(/databases/$(database)/documents/admins/$(request.auth.uid));
+      allow update, delete: if false;
+    }
+
+    match /admins/{uid} {
+      allow get: if isSignedIn() && isValidId(uid) && (request.auth.uid == uid || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isVerifiedOwnerEmail()
+        && isValidId(uid)
+        && uid == request.auth.uid
+        && !exists(/databases/$(database)/documents/system/adminLock)
+        && isValidAdmin(incoming(), uid)
+        && incoming().createdAt == request.time
+        && getAfter(/databases/$(database)/documents/system/adminLock).data.uid == uid;
+      allow update, delete: if false;
+    }
+
+    // --- PENGATURAN PUBLIK TOKO: QRIS & LINK WA ADMIN ---
+    match /storeSettings/main {
+      allow get: if true;
+      allow create, update: if isAdmin()
+        && isValidStoreSettings(incoming())
+        && incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    // --- PRODUK (Publik lihat yang aktif, hanya 1 Admin yang kelola) ---
+    match /products/{productId} {
+      allow get: if isValidId(productId) && (resource.data.isActive == true || isAdmin());
+      allow list: if resource.data.isActive == true || isAdmin();
+      allow create: if isAdmin() && isValidId(productId)
+        && isValidProduct(incoming(), productId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidId(productId)
+        && isValidProduct(incoming(), productId)
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(productId);
+    }
+
+    // --- RIWAYAT KELUAR MASUK STOK ---
+    match /stockMovements/{moveId} {
+      allow get, list: if isAdmin();
+      allow create: if isAdmin() && isValidId(moveId)
+        && isValidStockMovement(incoming(), moveId)
+        && incoming().createdAt == request.time;
+      allow update, delete: if false;
+    }
+
+    // --- PESANAN PENGUNJUNG (Tanpa login, bayar QRIS) ---
+    match /orders/{orderId} {
+      allow get: if isValidId(orderId);
+      allow list: if isAdmin();
+      allow create: if isValidId(orderId)
+        && isValidOrder(incoming(), orderId)
+        && incoming().status == 'menunggu_bayar'
+        && incoming().totalAmount == incoming().subtotal
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(orderId) && isValidOrder(incoming(), orderId)
+        && incoming().id == existing().id
+        && incoming().orderCode == existing().orderCode
+        && incoming().subtotal == existing().subtotal
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (existing().status in ['menunggu_bayar', 'menunggu_verifikasi']
+            && incoming().status == 'menunggu_verifikasi'
+            && incoming().paymentProofUrl is string
+            && incoming().paymentProofUrl.matches('^/api/uploads/payment-proof-[a-f0-9\\-]{36}\\.(jpg|png|webp)$')
+            && incoming().diff(existing()).affectedKeys().hasOnly(['paymentProofUrl', 'status', 'updatedAt']))
+        );
+      allow delete: if isAdmin() && isValidId(orderId);
+
+      match /items/{itemId} {
+        allow get, list: if isValidId(orderId);
+        allow create: if isValidId(orderId) && isValidId(itemId)
+          && getAfter(/databases/$(database)/documents/orders/$(orderId)).data.id == orderId
+          && isValidOrderItem(incoming());
+        allow update, delete: if false;
+      }
+    }
+
+    // --- KUNJUNGAN WEB ---
+    match /siteMetrics/{metricId} {
+      allow get, list: if isAdmin();
+      allow create: if isValidId(metricId)
+        && (metricId == 'global' || metricId.matches('^daily-[0-9]{8}$'))
+        && isValidSiteMetric(incoming())
+        && incoming().visits == 1
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(metricId)
+        && (metricId == 'global' || metricId.matches('^daily-[0-9]{8}$'))
+        && isValidSiteMetric(incoming())
+        && incoming().visits == existing().visits + 1
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['visits', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    // --- LOG BUG TERSARING ---
+    match /errorLogs/{logId} {
+      allow get, list: if isAdmin();
+      allow create: if isValidId(logId)
+        && isValidErrorLog(incoming())
+        && incoming().createdAt == request.time;
+      allow update, delete: if false;
+    }
+  }
+}
